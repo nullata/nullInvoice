@@ -9,13 +9,16 @@ import com.nullinvoice.error.InvoiceNotFoundException;
 import com.nullinvoice.error.InvoiceRequestNotFoundException;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(basePackageClasses = {
+// By type, not basePackageClasses: that covers the whole package, UI pages included.
+@RestControllerAdvice(assignableTypes = {
     InvoiceController.class,
     InvoiceUiApiController.class,
     InvoiceRequestController.class,
@@ -30,34 +33,45 @@ public class ApiExceptionHandler {
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .map(this::formatFieldError)
                 .collect(Collectors.joining("; "));
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(message));
+        return json(HttpStatus.BAD_REQUEST, message);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(ex.getMessage()));
+        return json(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(InvoiceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInvoiceNotFound(InvoiceNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(ex.getMessage()));
+        return json(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(ClientNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleClientNotFound(ClientNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(ex.getMessage()));
+        return json(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(InvoiceRequestNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInvoiceRequestNotFound(InvoiceRequestNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(ex.getMessage()));
+        return json(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
-        log.error("Unhandled exception", ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("internal server error"));
+        return ClientError.from(ex)
+                .map(error -> json(error.status(), error.message()))
+                .orElseGet(() -> {
+                    log.error("Unhandled exception", ex);
+                    return json(HttpStatus.INTERNAL_SERVER_ERROR, "internal server error");
+                });
+    }
+
+    /**
+     * Sets the content type so that the error is JSON whatever the request
+     * accepts, for example on the PDF endpoint.
+     */
+    static ResponseEntity<ErrorResponse> json(HttpStatusCode status, String message) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(new ErrorResponse(message));
     }
 
     private String formatFieldError(FieldError error) {

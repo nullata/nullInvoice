@@ -382,6 +382,23 @@ curl -H "Authorization: Bearer YOUR_API_KEY_HERE" \
 
 `GET /api/v1/health` (no authentication required)
 
+## Errors
+
+Errors are always JSON, whatever the request accepts:
+
+```json
+{ "error": "invoice not found: INV-000999" }
+```
+
+| Status | Meaning |
+|---|---|
+| `400` | Invalid or missing values, or a malformed JSON body |
+| `401` | Missing or invalid API key |
+| `404` | Unknown invoice, client, queue request, or endpoint |
+| `405` | The endpoint doesn't support this HTTP method |
+| `415` | The body isn't sent as `application/json` |
+| `500` | Server error, so the request itself may be fine |
+
 ## Invoice Lifecycle and Status
 
 - Status values are `unpaid` and `issued`. `issued` is considered paid and final.
