@@ -176,7 +176,8 @@ body {
 - The unpaid toggle is disabled until a due date is provided.
 - `/invoices` supports filtering by supplier (dropdown) and searching by number, date, or client. Date search accepts ISO (`YYYY-MM-DD`) or `dd.MM.yyyy`.
 - Invoice list sorting includes status; sorting by status toggles `unpaid` and `issued` order.
-- `/invoices/{invoiceNumber}` shows status, totals, stored HTML preview, and provides a one-way "Mark as paid" action for unpaid invoices.
+- `/invoices/{invoiceNumber}` shows status, totals, stored HTML preview, and provides a one-way "Mark as paid" action for unpaid invoices. The action opens a confirmation dialog with an optional comment (up to 500 characters).
+- Invoices created as unpaid show a "Status history" card on that page: when they were created, when they were marked as paid, by whom, and the comment. Invoices paid before 1.3.0 have no recorded history.
 
 ## Capabilities
 
@@ -185,4 +186,4 @@ body {
 - Generate invoices with HTML snapshots saved on the invoice record.
 - Render invoices to PDF on demand.
 - Search and sort invoices by number, date, client, supplier, and status.
-- Track invoice status as `unpaid` or `issued` (paid/final).
+- Track invoice status as `unpaid` or `issued` (paid/final), with a status history for invoices created as unpaid.

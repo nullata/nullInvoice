@@ -173,7 +173,7 @@ See [Configuration > Security](docs/extended/CONFIGURATION.md#security--best-pra
 
 nullInvoice is an **invoice generation pipeline** designed to create, store, and deliver invoice documents. It does not:
 
-- Track payments or payment status beyond basic "unpaid/issued" flags
+- Track payments or payment status beyond basic "unpaid/issued" flags and a simple status history
 - Manage accounts receivable or payable
 - Generate financial reports or balance sheets
 - Integrate with accounting systems (ledgers, journals, etc.)

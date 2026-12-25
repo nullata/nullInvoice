@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -106,6 +107,7 @@ public class UiController {
         model.addAttribute("invoice", invoice);
         model.addAttribute("items", items);
         model.addAttribute("discountTotal", invoiceService.calculateDiscountTotal(items));
+        model.addAttribute("statusHistory", invoiceService.getStatusHistory(invoice.getId()));
         model.addAttribute("supplierId", effectiveSupplierId);
         addNavAttributes(model, supplierId);
 
@@ -116,8 +118,11 @@ public class UiController {
     @PostMapping("/invoices/{invoiceNumber}/mark-issued")
     public String markInvoiceIssued(
             @PathVariable String invoiceNumber,
-            @RequestParam(name = "supplierId", required = false) Long supplierId) {
-        invoiceService.markInvoiceIssued(invoiceNumber, supplierId);
+            @RequestParam(name = "supplierId", required = false) Long supplierId,
+            @RequestParam(name = "comment", required = false) String comment,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        invoiceService.markInvoiceIssued(invoiceNumber, supplierId, comment, actor);
         String supplierQuery = supplierId != null ? "?supplierId=" + supplierId : "";
         return "redirect:/invoices/" + invoiceNumber + supplierQuery;
     }

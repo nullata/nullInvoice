@@ -9,11 +9,13 @@ import com.nullinvoice.dto.GenerateInvoiceRequest;
 import com.nullinvoice.dto.InvoicePartyDto;
 import com.nullinvoice.dto.PartyDto;
 import com.nullinvoice.entity.InvoiceItems;
+import com.nullinvoice.entity.InvoiceStatusHistory;
 import com.nullinvoice.entity.InvoiceTemplates;
 import com.nullinvoice.entity.Invoices;
 import com.nullinvoice.entity.Parties;
 import com.nullinvoice.error.InvoiceNotFoundException;
 import com.nullinvoice.repository.InvoiceRepository;
+import com.nullinvoice.repository.InvoiceStatusHistoryRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -49,6 +51,7 @@ public class InvoiceService {
     private final PartyProfileService partyProfileService;
     private final TemplateService templateService;
     private final InvoiceTemplateService invoiceTemplateService;
+    private final InvoiceStatusHistoryRepository historyRepository;
 
     @Transactional
     public Invoices generateInvoice(GenerateInvoiceRequest request) {
@@ -122,8 +125,13 @@ public class InvoiceService {
     }
 
     @Transactional
-    public Invoices markInvoiceIssued(String invoiceNumber, Long supplierId) {
-        Invoices invoice = getInvoiceByNumber(invoiceNumber, supplierId);
+    public Invoices markInvoiceIssued(String invoiceNumber, Long supplierId, String comment, String actor) {
+        String cleanedComment = sanitizeComment(comment);
+        Invoices invoice = supplierId != null
+                ? invoiceRepository.lockByInvoiceNumberAndSupplierId(invoiceNumber, supplierId)
+                        .orElseThrow(() -> new InvoiceNotFoundException(invoiceNumber))
+                : lockByNumberResolvingAmbiguity(invoiceNumber);
+
         String currentStatus = invoice.getStatus();
         if (currentStatus == null || STATUS_ISSUED.equalsIgnoreCase(currentStatus)) {
             return invoice;
@@ -133,7 +141,47 @@ public class InvoiceService {
         }
         invoice.setStatus(STATUS_ISSUED);
         invoice.setUpdatedAt(new Date());
-        return invoiceRepository.save(invoice);
+        Invoices saved = invoiceRepository.save(invoice);
+
+        InvoiceStatusHistory entry = new InvoiceStatusHistory();
+        entry.setInvoiceId(saved.getId());
+        entry.setFromStatus(currentStatus);
+        entry.setToStatus(STATUS_ISSUED);
+        entry.setComment(cleanedComment);
+        entry.setChangedBy(actor);
+        historyRepository.save(entry);
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvoiceStatusHistory> getStatusHistory(Long invoiceId) {
+        return historyRepository.findByInvoiceIdOrderByCreatedAtAscIdAsc(invoiceId);
+    }
+
+    private Invoices lockByNumberResolvingAmbiguity(String invoiceNumber) {
+        List<Long> ids = invoiceRepository.findIdsByInvoiceNumber(invoiceNumber);
+        if (ids.isEmpty()) {
+            throw new InvoiceNotFoundException(invoiceNumber);
+        }
+        if (ids.size() > 1) {
+            throw new IllegalArgumentException("invoice number is not unique; provide supplier_id");
+        }
+        return invoiceRepository.lockById(ids.get(0))
+                .orElseThrow(() -> new InvoiceNotFoundException(invoiceNumber));
+    }
+
+    private String sanitizeComment(String comment) {
+        if (comment == null) {
+            return null;
+        }
+        String cleaned = comment.replace("\r\n", "\n").trim();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        if (cleaned.length() > 500) {
+            throw new IllegalArgumentException("comment cannot exceed 500 characters");
+        }
+        return cleaned;
     }
 
     @Transactional(readOnly = true)

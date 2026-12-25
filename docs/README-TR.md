@@ -176,7 +176,7 @@ Canlı ortam kontrol listesi için [Yapılandırma > Güvenlik](extended/CONFIGU
 
 nullInvoice, fatura belgeleri oluşturmak, saklamak ve teslim etmek için tasarlanmış bir **fatura oluşturma hattıdır**. Aşağıdaki işlemleri yapmaz:
 
-- Temel "ödenmedi/düzenlendi" durumlarının ötesinde ödemeleri veya ödeme durumlarını takip etmez
+- Temel "ödenmedi/düzenlendi" durumlarının ve basit bir durum geçmişinin ötesinde ödemeleri veya ödeme durumlarını takip etmez
 - Alacak veya borç hesaplarını yönetmez
 - Finansal raporlar veya bilançolar oluşturmaz
 - Muhasebe sistemleriyle (defter-i kebir, yevmiye vb.) entegre olmaz

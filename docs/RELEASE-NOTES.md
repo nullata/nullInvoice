@@ -1,0 +1,55 @@
+# Release Notes
+
+All notable changes to this project are documented in this file. The
+section for a version is published as its GitHub release when `VERSION`
+changes on main.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.3.0] - 2026-12-24
+
+### Added
+- **Documented status-change history**: a new `invoice_status_history` table (Flyway `V4`) records every invoice status change with timestamp, from/to status, an optional comment, and the logged-in username. The invoice details page now shows a **Status history** card listing those entries, starting with a "created as unpaid" line derived from the invoice creation timestamp, which stays visible after the invoice is paid. Invoices paid before this release have no recorded history.
+- **Mark-as-Paid confirmation dialog with comment**: the **Mark as paid** button on the invoice details page now opens a themed confirmation modal (page-local, reusing the existing modal styles) with an optional comment up to 500 characters. The dialog focuses the comment field on open, closes on Escape / overlay click / Cancel, disables the confirm button on submit to defuse double clicks, and re-enables it on browser back-navigation. The comment and acting username are stored with the history entry.
+
+### Changed
+- **Mark-as-paid is serialized per invoice**: the UI endpoint now takes a pessimistic lock on the invoice row — always by primary key, or by the unique supplier+number pair when the caller identifies the supplier (never by invoice number alone, so no range locks) — and no-op repeat submissions write nothing. Concurrent duplicate clicks therefore produce exactly one history entry. Comments over 500 characters are rejected with `400` before the invoice is loaded; blank comments normalize to none and CRLF input normalizes to LF.
+- **Test suite grows from 156 to 183 tests** covering the history repository ordering, service transition/comment/lock-path rules, a two-thread concurrency proof (fails if the pessimistic lock is removed), controller endpoint behavior including anonymous actor capture, view rendering of the history card and dialog markup, and an i18n bundle-parity guard for the six new UI strings across all seven bundles, a check that green buttons follow the light theme, and a check that the new local seed data (`src/test/resources/seed-test-data.sql`) loads.
+
+### Fixed
+- **Black button text in the light theme**: the "Add Your First Supplier" button on the empty suppliers page and the button on the error page now have white text like the other green buttons.
+
+## [1.2.1] - 2026-09-05
+
+### Fixed
+- **Copy-to-clipboard button on the API key modal now works over plain HTTP**: `navigator.clipboard` is only exposed by browsers in secure contexts (HTTPS or `localhost`), so when the admin UI was served over plain HTTP from a LAN IP or server hostname, clicking the copy button threw `Cannot read properties of undefined (reading 'writeText')` and the key could never be copied. `copyApiKey()` in `admin.js` now gates on `window.isSecureContext` and keeps the async Clipboard API path when available, falling back to `input.select()` + `document.execCommand('copy')` otherwise (then deselecting to avoid a lingering highlight). Success and failure handlers are shared between both paths, so the checkmark feedback and failure alert behave identically either way.
+
+## [1.2.0] - 2026-09-03
+
+### Added
+- **Per-request template override on the invoice API**: `POST /api/v1/invoices/generate` and `POST /api/v1/invoice-requests` now accept optional `templateId` / `templateName` (snake_case aliases too), so a caller can pick any template per invoice without having to edit the supplier's stored default. Unknown id or name returns `400`; when neither is set, the existing supplier-default → global-default fallback still applies. Works identically on the sync and async paths.
+
+### Changed
+- **Test suite grows from 146 to 156 tests** covering the new selector: resolver precedence, DTO alias deserialization, service wiring, and the queue payload round-trip.
+
+## [1.1.1] - 2026-07-23
+
+### Added
+- **Turkish UI language and invoice templates**: Turkish (`tr`) joins the supported locales as a machine-translated bundle. Adds `messages_tr.properties` (full UI string set) alongside the existing English, Bulgarian, German, Spanish, Italian, and Russian bundles, so the locale is picked up automatically by the existing `SupportedLocaleProvider` / `WebI18nConfig` locale plumbing with no code changes. Ships matching example invoice templates under `templates/tr/` (`template.html` and the webfont variant `template-webfont.html`) and a translated `docs/README-TR.md`. `README.md` and `docs/extended/DEVELOPMENT.md` are updated to list Turkish and bump the template-language count from 6 to 7.
+
+### Changed
+- **Branding / logo refresh**: `README.md` now leads with the new `docs/nullinvoice.png` banner, and `docs/README-DOCKERHUB.md` was reworked to use the hosted banner image plus an inline logo in the title. The DockerHub README also catches up with the 1.1.0 async queue work - documents the `QUEUE_ENABLED` toggle (in the env-var table and the compose example) and advertises the **Async generation queue** in the feature list.
+- **Ignore-file cleanup**: `.dockerignore` now excludes NetBeans/IDE project files (`nb-configuration.xml`, `nbactions.xml`, `persistence.xml`), the Tailwind binary, image assets (`*.png`, `*.jpg`), and `.vessel_*`; `.gitignore` also ignores `.vessel_*`. Keeps build context and version control clean of local tooling artifacts.
+
+## [1.1.0] - 2026-05-18
+
+### Added
+- **Async invoice generation queue**: a new alternative to the synchronous `POST /api/v1/invoices/generate` endpoint for callers that don't want to hold an HTTP request open for the generation time. Requests posted to `POST /api/v1/invoice-requests` are persisted immediately to a new `invoice_requests` queue table (status `PENDING`, attempts/maxAttempts counters, full request payload serialized to a `LONGTEXT` column) and a background worker generates the invoice asynchronously. Clients then poll `GET /api/v1/invoice-requests/{requestId}` for status, which returns `PENDING` / `COMPLETED` / `FAILED` plus the `invoiceNumber` once ready - actual invoice retrieval still uses the existing `GET /api/v1/invoices/{invoiceNumber}` and `/pdf` endpoints so the surface stays unified. Both paths funnel through the same supplier-row pessimistic lock in `InvoiceService.generateInvoice`, so invoice numbers remain monotonically sequential across sync and async generation - no conflicts even when both paths are driven concurrently for the same supplier.
+- **Idempotent queue worker with crash-safe transaction model**: each queue row is processed as one atomic transaction (`SELECT ... FOR UPDATE` claim, idempotency check, generate, mark `COMPLETED`) split across two beans (`InvoiceQueueWorker` polling loop + `InvoiceQueueProcessor` per-item transaction) to keep Spring's `@Transactional` proxy semantics intact. A mid-processing crash rolls the whole unit back and leaves the row at `PENDING` for the next poll cycle - the crash doesn't count toward the retry budget. Failure recording (attempts increment, terminal `FAILED` when `attempts >= max_attempts`) runs in a separate `REQUIRES_NEW` transaction so it survives the outer rollback. The new `invoices.request_id` column (nullable, unique, FK to `invoice_requests`) is the idempotency key: if a retry would otherwise create a duplicate, the worker links the queue row to the existing invoice instead. Sync-path invoices leave `request_id` NULL and are unaffected.
+- **Configuration toggle for the queue worker**: new `QUEUE_ENABLED` env var (default `true`) plumbed through `docker-compose.yml`, `.env.example`, and `application.yml` under `nullinvoice.queue.enabled`. The worker bean is annotated `@ConditionalOnProperty` so when disabled the entire `@Scheduled` component is excluded - no poller, no overhead. Additional `nullinvoice.queue` properties: `poll-interval-ms` (default 2000), `batch-size` (default 10), `max-attempts` (default 3). `@EnableScheduling` is now on `NullInvoiceApplication`.
+- **Async Queue documentation**: `docs/extended/API.md` gains a full "Async Invoice Generation Queue" section covering submit / status / retrieve flow, response shapes for `PENDING` / `COMPLETED` / `FAILED`, the status lifecycle diagram, polling recommendations (2–4s typical end-to-end), and when to pick async over the sync endpoint. `docs/extended/CONFIGURATION.md` documents the new `QUEUE_ENABLED` toggle and the `nullinvoice.queue.*` properties. The "Features" list in `README.md` (and all localized variants under `docs/`) advertises **Async Generation Queue** as a first-class feature.
+
+### Changed
+- **`ApiExceptionHandler` covers the new controller**: `InvoiceRequestController` is added to the `@RestControllerAdvice` `basePackageClasses` list, and a new `@ExceptionHandler(InvoiceRequestNotFoundException.class)` returns a 404 JSON `ErrorResponse` (`"invoice request not found: {id}"`) when callers poll an unknown request id - same shape as the existing `InvoiceNotFoundException` handler.
+- **`Invoices` entity gains a `request_id` field**: nullable `Long requestId` column on `invoices`, populated only when the row was generated via the async queue path. Not exposed through `InvoiceResponse` - the field is internal idempotency plumbing for the worker, not part of the public API contract. `InvoiceRepository` adds `findByRequestId(Long)` for the worker's idempotency check. `InvoiceService` adds an overloaded `generateInvoice(request, requestId)` used only by `InvoiceQueueProcessor`; the existing zero-arg and `markUnpaid` overloads keep their signatures and behavior so the sync API, UI controller, and existing tests are unaffected.

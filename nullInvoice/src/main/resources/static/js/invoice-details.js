@@ -38,3 +38,53 @@
 
     window.addEventListener('load', renderSnapshot);
 })();
+
+(function () {
+    const modal = document.getElementById('markPaidModal');
+    const openButton = document.getElementById('markPaidButton');
+    if (!modal || !openButton) {
+        return;
+    }
+
+    const form = document.getElementById('markPaidForm');
+    const confirmButton = document.getElementById('markPaidConfirm');
+    const cancelButton = document.getElementById('markPaidCancel');
+    const commentField = document.getElementById('markPaidComment');
+
+    function openModal() {
+        modal.classList.remove('hidden');
+        if (commentField) {
+            commentField.focus();
+        }
+    }
+
+    function closeModal() {
+        modal.classList.add('hidden');
+    }
+
+    openButton.addEventListener('click', openModal);
+    cancelButton.addEventListener('click', closeModal);
+
+    // Close on overlay click (clicks on the dialog surface target the surface itself).
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeModal();
+        }
+    });
+
+    // Disable on submit (the submit event fires once per submission, even on double click).
+    form.addEventListener('submit', function () {
+        confirmButton.disabled = true;
+    });
+
+    // Re-enable when the browser restores the page from back/forward cache.
+    window.addEventListener('pageshow', function () {
+        confirmButton.disabled = false;
+    });
+})();

@@ -10,8 +10,11 @@ import com.nullinvoice.dto.InvoicePartyDto;
 import com.nullinvoice.entity.InvoiceItems;
 import com.nullinvoice.entity.InvoiceTemplates;
 import com.nullinvoice.entity.Invoices;
+import com.nullinvoice.entity.InvoiceStatusHistory;
 import com.nullinvoice.entity.Parties;
+import com.nullinvoice.error.InvoiceNotFoundException;
 import com.nullinvoice.repository.InvoiceRepository;
+import com.nullinvoice.repository.InvoiceStatusHistoryRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -56,6 +60,9 @@ class InvoiceServiceTest {
     @Mock
     private InvoiceTemplateService invoiceTemplateService;
 
+    @Mock
+    private InvoiceStatusHistoryRepository historyRepository;
+
     private InvoiceService invoiceService;
 
     @BeforeEach
@@ -67,7 +74,8 @@ class InvoiceServiceTest {
                 mapper,
                 partyProfileService,
                 templateService,
-                invoiceTemplateService
+                invoiceTemplateService,
+                historyRepository
         );
     }
 
@@ -202,29 +210,133 @@ class InvoiceServiceTest {
 
     // === markInvoiceIssued ===
     @Test
-    void markInvoiceIssued_withUnpaidStatus_updatesToIssued() {
+    void markInvoiceIssued_withUnpaidStatus_updatesToIssuedAndWritesHistory() {
         Invoices invoice = new Invoices();
+        invoice.setId(42L);
         invoice.setStatus(InvoiceService.STATUS_UNPAID);
-        when(invoiceRepository.findWithItemsByInvoiceNumberAndSupplierPartyId_Id("INV-100", 1L))
-                .thenReturn(Optional.of(invoice));
+        when(invoiceRepository.lockByInvoiceNumberAndSupplierId("INV-100", 1L))
+                .thenReturn(java.util.Optional.of(invoice));
         when(invoiceRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Invoices updated = invoiceService.markInvoiceIssued("INV-100", 1L);
+        Invoices updated = invoiceService.markInvoiceIssued("INV-100", 1L, "wire received", "admin");
 
         assertThat(updated.getStatus()).isEqualTo(InvoiceService.STATUS_ISSUED);
+        ArgumentCaptor<InvoiceStatusHistory> captor = ArgumentCaptor.forClass(InvoiceStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        InvoiceStatusHistory entry = captor.getValue();
+        assertThat(entry.getInvoiceId()).isEqualTo(42L);
+        assertThat(entry.getFromStatus()).isEqualTo(InvoiceService.STATUS_UNPAID);
+        assertThat(entry.getToStatus()).isEqualTo(InvoiceService.STATUS_ISSUED);
+        assertThat(entry.getComment()).isEqualTo("wire received");
+        assertThat(entry.getChangedBy()).isEqualTo("admin");
     }
 
     @Test
     void markInvoiceIssued_alreadyIssued_isNoOp() {
         Invoices invoice = new Invoices();
         invoice.setStatus(InvoiceService.STATUS_ISSUED);
-        when(invoiceRepository.findWithItemsByInvoiceNumberAndSupplierPartyId_Id("INV-101", 1L))
-                .thenReturn(Optional.of(invoice));
+        when(invoiceRepository.lockByInvoiceNumberAndSupplierId("INV-101", 1L))
+                .thenReturn(java.util.Optional.of(invoice));
 
-        Invoices updated = invoiceService.markInvoiceIssued("INV-101", 1L);
+        Invoices updated = invoiceService.markInvoiceIssued("INV-101", 1L, "dup click", "admin");
 
         assertThat(updated.getStatus()).isEqualTo(InvoiceService.STATUS_ISSUED);
         verify(invoiceRepository, never()).save(any());
+        verify(historyRepository, never()).save(any());
+    }
+
+    @Test
+    void markInvoiceIssued_blankComment_storesNull() {
+        Invoices invoice = new Invoices();
+        invoice.setId(1L);
+        invoice.setStatus(InvoiceService.STATUS_UNPAID);
+        when(invoiceRepository.lockByInvoiceNumberAndSupplierId("INV-102", 1L))
+                .thenReturn(java.util.Optional.of(invoice));
+        when(invoiceRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        invoiceService.markInvoiceIssued("INV-102", 1L, "   ", "admin");
+
+        ArgumentCaptor<InvoiceStatusHistory> captor = ArgumentCaptor.forClass(InvoiceStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        assertThat(captor.getValue().getComment()).isNull();
+    }
+
+    @Test
+    void markInvoiceIssued_crlfNormalizedToLf() {
+        Invoices invoice = new Invoices();
+        invoice.setId(1L);
+        invoice.setStatus(InvoiceService.STATUS_UNPAID);
+        when(invoiceRepository.lockByInvoiceNumberAndSupplierId("INV-103", 1L))
+                .thenReturn(java.util.Optional.of(invoice));
+        when(invoiceRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        invoiceService.markInvoiceIssued("INV-103", 1L, "line one\r\nline two", "admin");
+
+        ArgumentCaptor<InvoiceStatusHistory> captor = ArgumentCaptor.forClass(InvoiceStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        assertThat(captor.getValue().getComment()).isEqualTo("line one\nline two");
+    }
+
+    @Test
+    void markInvoiceIssued_commentExactly500_accepted() {
+        Invoices invoice = new Invoices();
+        invoice.setId(1L);
+        invoice.setStatus(InvoiceService.STATUS_UNPAID);
+        when(invoiceRepository.lockByInvoiceNumberAndSupplierId("INV-104", 1L))
+                .thenReturn(java.util.Optional.of(invoice));
+        when(invoiceRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        String comment = "x".repeat(500);
+
+        invoiceService.markInvoiceIssued("INV-104", 1L, comment, "admin");
+
+        ArgumentCaptor<InvoiceStatusHistory> captor = ArgumentCaptor.forClass(InvoiceStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        assertThat(captor.getValue().getComment()).hasSize(500);
+    }
+
+    @Test
+    void markInvoiceIssued_commentOver500_rejectedBeforeLoadingInvoice() {
+        String comment = "x".repeat(501);
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> invoiceService.markInvoiceIssued("INV-105", 1L, comment, "admin"));
+
+        verify(invoiceRepository, never()).lockByInvoiceNumberAndSupplierId(any(), any());
+        verify(historyRepository, never()).save(any());
+    }
+
+    @Test
+    void markInvoiceIssued_nullSupplier_missingNumber_throwsNotFound() {
+        when(invoiceRepository.findIdsByInvoiceNumber("INV-404")).thenReturn(List.of());
+
+        org.junit.jupiter.api.Assertions.assertThrows(InvoiceNotFoundException.class,
+                () -> invoiceService.markInvoiceIssued("INV-404", null, null, null));
+    }
+
+    @Test
+    void markInvoiceIssued_nullSupplier_ambiguousNumber_throwsIllegalArgument() {
+        when(invoiceRepository.findIdsByInvoiceNumber("INV-DUP")).thenReturn(List.of(1L, 2L));
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> invoiceService.markInvoiceIssued("INV-DUP", null, null, null));
+        verify(invoiceRepository, never()).lockById(any());
+    }
+
+    @Test
+    void markInvoiceIssued_nullSupplier_singleMatch_locksById() {
+        Invoices invoice = new Invoices();
+        invoice.setId(7L);
+        invoice.setStatus(InvoiceService.STATUS_UNPAID);
+        when(invoiceRepository.findIdsByInvoiceNumber("INV-106")).thenReturn(List.of(7L));
+        when(invoiceRepository.lockById(7L)).thenReturn(java.util.Optional.of(invoice));
+        when(invoiceRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Invoices updated = invoiceService.markInvoiceIssued("INV-106", null, "no supplier", null);
+
+        assertThat(updated.getStatus()).isEqualTo(InvoiceService.STATUS_ISSUED);
+        ArgumentCaptor<InvoiceStatusHistory> captor = ArgumentCaptor.forClass(InvoiceStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        assertThat(captor.getValue().getChangedBy()).isNull();
     }
 
     // === generateInvoice template selection wiring ===

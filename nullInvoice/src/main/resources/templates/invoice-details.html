@@ -25,16 +25,12 @@
                     <span class="border text-xs font-medium px-1.5 py-0.5 rounded-full uppercase"
                           th:classappend="${invoice.status == 'issued' ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400 status-issued' : (invoice.status == 'unpaid' ? 'bg-amber-500/20 border-amber-500/30 text-amber-400 status-unpaid' : 'bg-zinc-500/20 border-zinc-500/30 text-zinc-400 status-default')}"
                           th:text="${#messages.msg('status.' + invoice.status)}">issued</span>
-                    <form th:if="${invoice.status == 'unpaid'}"
-                          th:action="@{'/invoices/' + ${invoice.invoiceNumber} + '/mark-issued'}"
-                          method="post">
-                        <input type="hidden" name="supplierId" th:value="${supplierId}">
-                        <button type="submit"
-                                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-sm hover:bg-emerald-500/20 transition-colors">
-                            <i class="fa-solid fa-check"></i>
-                            <span th:text="#{invoice_details.mark_paid}">Mark as paid</span>
-                        </button>
-                    </form>
+                    <button id="markPaidButton" type="button"
+                            th:if="${invoice.status == 'unpaid'}"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-sm hover:bg-emerald-500/20 transition-colors">
+                        <i class="fa-solid fa-check"></i>
+                        <span th:text="#{invoice_details.mark_paid}">Mark as paid</span>
+                    </button>
                     <a th:href="@{'/api/v1/invoices/' + ${invoice.invoiceNumber} + '/pdf?supplierId=' + ${invoice.supplierPartyId.id}}"
                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-zinc-700 text-sm hover:bg-zinc-800 transition-colors"
                        target="_blank">
@@ -172,7 +168,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div id="invoice-summary-row" class="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-6">
                 <div class="card rounded-xl border border-zinc-800 bg-zinc-900 p-6 lg:col-span-2" th:if="${invoice.notes}">
                     <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400 mb-3" th:text="#{invoice_details.notes}">Notes</h2>
                     <p class="text-zinc-300 whitespace-pre-line" th:text="${invoice.notes}">Notes...</p>
@@ -212,6 +208,24 @@
                 </div>
             </div>
 
+            <div id="status-history-card"
+                 th:if="${invoice.status == 'unpaid' or !#lists.isEmpty(statusHistory)}"
+                 class="card rounded-xl border border-zinc-800 bg-zinc-900 p-6 mb-6">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400 mb-4" th:text="#{invoice_details.history.title}">Status history</h2>
+                <ul class="space-y-2 text-sm">
+                    <li id="status-history-created" class="flex flex-wrap gap-x-3">
+                        <span class="text-zinc-500" th:text="${#dates.format(invoice.createdAt, 'dd.MM.yyyy HH:mm')}">01.01.2024 12:00</span>
+                        <span class="text-zinc-300" th:text="#{invoice_details.history.created_as_unpaid}">Created as unpaid</span>
+                    </li>
+                    <li th:each="entry : ${statusHistory}" class="status-history-entry flex flex-wrap gap-x-3">
+                        <span class="text-zinc-500" th:text="${#temporals.format(entry.createdAt, 'dd.MM.yyyy HH:mm')}">01.01.2024 12:00</span>
+                        <span class="text-zinc-300" th:text="#{invoice_details.history.mark_paid}">Marked as paid</span>
+                        <span class="history-actor text-zinc-500" th:if="${entry.changedBy != null}" th:text="'· ' + ${entry.changedBy}">· admin</span>
+                        <span class="history-comment text-zinc-400 whitespace-pre-line break-words" th:if="${entry.comment != null}" th:text="${entry.comment}">comment text</span>
+                    </li>
+                </ul>
+            </div>
+
             <div class="mt-8">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-base font-semibold" th:text="#{invoice_details.preview}">Preview</h2>
@@ -225,6 +239,30 @@
                      th:attr="data-status-loaded=#{invoice_details.preview.loaded}, data-status-empty=#{invoice_details.preview.empty_status}, data-empty-html=#{invoice_details.preview.empty}"></div>
             </div>
         </main>
+        <div id="markPaidModal" th:if="${invoice.status == 'unpaid'}"
+             class="modal-overlay hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50"
+             role="dialog" aria-modal="true" aria-labelledby="markPaidTitle">
+            <div class="modal-surface bg-zinc-900 border border-zinc-700 rounded-xl p-6 max-w-md mx-4 w-full">
+                <h3 id="markPaidTitle" class="text-xl font-bold text-emerald-400 mb-4" th:text="#{invoice_details.mark_paid}">Mark as paid</h3>
+                <form id="markPaidForm"
+                      th:action="@{'/invoices/' + ${invoice.invoiceNumber} + '/mark-issued'}"
+                      method="post">
+                    <input type="hidden" name="supplierId" th:value="${invoice.supplierPartyId != null ? invoice.supplierPartyId.id : null}">
+                    <label for="markPaidComment" class="block text-sm text-zinc-400 mb-2" th:text="#{invoice_details.mark_paid.comment_label}">Comment (optional)</label>
+                    <textarea id="markPaidComment" name="comment" rows="4" maxlength="500"
+                              class="w-full rounded-lg bg-zinc-800 border border-zinc-700 text-sm p-3 mb-4 focus:outline-none focus:border-emerald-500/50"></textarea>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" id="markPaidCancel"
+                                class="px-4 py-2 rounded-lg border border-zinc-700 text-sm hover:bg-zinc-800 transition-colors"
+                                th:text="#{invoice_details.mark_paid.cancel}">Cancel</button>
+                        <button type="submit" id="markPaidConfirm"
+                                class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors"
+                                th:text="#{invoice_details.mark_paid.confirm}">Confirm</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <script src="/js/theme.js"></script>
         <script src="/js/invoice-details.js"></script>
 

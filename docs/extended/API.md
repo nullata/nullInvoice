@@ -387,7 +387,8 @@ curl -H "Authorization: Bearer YOUR_API_KEY_HERE" \
 - Status values are `unpaid` and `issued`. `issued` is considered paid and final.
 - API invoice creation always results in `issued` status, and the API does not accept status overrides.
 - UI invoice creation can mark an invoice as `unpaid` only when a due date is set.
-- Unpaid invoices can be marked as `issued` from the invoice details page.
+- Unpaid invoices can be marked as `issued` from the invoice details page, with an optional comment (up to 500 characters).
+- The change is recorded with its date, user, and comment, and shown in the "Status history" card on the invoice details page. The history is not exposed through the API.
 - Issued invoices cannot be reverted back to unpaid.
 
 ## UI Workflow
@@ -397,7 +398,7 @@ curl -H "Authorization: Bearer YOUR_API_KEY_HERE" \
 3) **Clients** (optional): you can add clients manually, but invoice generation also creates/updates clients from the entered details.
 4) **Select active supplier**: choose a default supplier in the UI, which sets a cookie used by invoice creation.
 5) **Supplier ID for API**: open a supplier in edit mode and use the supplier ID shown in the top-left of the supplier page.
-6) **Invoices**: list, search, and filter invoices; open an invoice to review details and mark unpaid invoices as issued/paid.
+6) **Invoices**: list, search, and filter invoices; open an invoice to review details and mark unpaid invoices as issued/paid, with an optional comment kept in the status history.
 7) **Generate invoice**: enter client details or search for an existing client, add line items, and set per-item tax. If an item omits tax, the supplier default tax rate applies.
 8) **Discounts and notes**: enter a flat discount or use the discount % calculator; add notes and generate the invoice to see the overview page.
 

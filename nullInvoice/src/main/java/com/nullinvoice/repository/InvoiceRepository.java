@@ -4,6 +4,7 @@
 package com.nullinvoice.repository;
 
 import com.nullinvoice.entity.Invoices;
+import jakarta.persistence.LockModeType;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -47,6 +49,17 @@ public interface InvoiceRepository extends JpaRepository<Invoices, Long> {
     Page<Invoices> findAllBySupplierPartyId_IdAndIssueDate(Long supplierId, Date issueDate, Pageable pageable);
 
     long countByInvoiceNumber(String invoiceNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoices i WHERE i.invoiceNumber = :invoiceNumber AND i.supplierPartyId.id = :supplierId")
+    Optional<Invoices> lockByInvoiceNumberAndSupplierId(@Param("invoiceNumber") String invoiceNumber, @Param("supplierId") Long supplierId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoices i WHERE i.id = :id")
+    Optional<Invoices> lockById(@Param("id") Long id);
+
+    @Query("SELECT i.id FROM Invoices i WHERE i.invoiceNumber = :invoiceNumber")
+    List<Long> findIdsByInvoiceNumber(@Param("invoiceNumber") String invoiceNumber);
 
     @EntityGraph(attributePaths = {"invoiceItemsCollection", "templateId"})
     List<Invoices> findAllByStatusIgnoreCase(String status, Sort sort);

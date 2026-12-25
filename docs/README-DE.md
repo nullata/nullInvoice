@@ -126,7 +126,7 @@ Siehe Abschnitt [Sicherheit & Best Practices](#sicherheit--best-practices) für 
 
 nullInvoice ist eine **Pipeline zur Rechnungserstellung**, die Rechnungsdokumente erstellt, speichert und bereitstellt. Es:
 
-- Verfolgt keine Zahlungen oder Zahlungsstatus über einfache "unbezahlt/ausgestellt"-Flags hinaus
+- Verfolgt keine Zahlungen oder Zahlungsstatus über einfache "unbezahlt/ausgestellt"-Flags und einen einfachen Statusverlauf hinaus
 - Verwaltet keine Forderungen oder Verbindlichkeiten
 - Erstellt keine Finanzberichte oder Bilanzen
 - Integriert sich nicht in Buchhaltungssysteme (Hauptbücher, Journale usw.)
@@ -447,7 +447,7 @@ Nach der Konfiguration können Sie eine XHTML-Vorlage einrichten und die Liefera
 - Der Schalter für `unpaid` ist deaktiviert, bis ein Fälligkeitsdatum gesetzt ist.
 - `/invoices` unterstützt Filterung nach Lieferant (Dropdown) und Suche nach Nummer, Datum oder Kunde. Die Datumssuche akzeptiert ISO (`YYYY-MM-DD`) oder `dd.MM.yyyy`.
 - Die Rechnungsliste kann nach Status sortiert werden; die Sortierung nach Status wechselt die Reihenfolge von `unpaid` und `issued`.
-- `/invoices/{invoiceNumber}` zeigt Status, Summen, gespeicherte HTML-Vorschau und bietet eine Einweg-Aktion „Als bezahlt markieren“ für unbezahlte Rechnungen.
+- `/invoices/{invoiceNumber}` zeigt Status, Summen, gespeicherte HTML-Vorschau und bietet eine Einweg-Aktion „Als bezahlt markieren“ für unbezahlte Rechnungen, mit optionalem Kommentar (bis zu 500 Zeichen). Für als unbezahlt angelegte Rechnungen wird zudem ein Statusverlauf mit Datum, Benutzer und Kommentar angezeigt.
 
 ## UI-Workflow
 

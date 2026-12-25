@@ -127,7 +127,7 @@ Consulte la sección [Seguridad y mejores prácticas](#seguridad-y-mejores-pract
 
 nullInvoice es una **tubería de generación de facturas** diseñada para crear, almacenar y entregar documentos de facturas. No:
 
-- Hace seguimiento de pagos o estado de pago más allá de las banderas básicas "unpaid/issued"
+- Hace seguimiento de pagos o estado de pago más allá de las banderas básicas "unpaid/issued" y un historial de estado sencillo
 - Gestiona cuentas por cobrar o por pagar
 - Genera reportes financieros o balances
 - Se integra con sistemas contables (libros mayores, diarios, etc.)
@@ -448,7 +448,7 @@ Una vez configurado, puede establecer una plantilla XHTML y usar el ID del prove
 - El interruptor de impagada está deshabilitado hasta que se proporciona una fecha de vencimiento.
 - `/invoices` admite filtrado por proveedor (dropdown) y búsqueda por número, fecha o cliente. La búsqueda por fecha acepta ISO (`YYYY-MM-DD`) o `dd.MM.yyyy`.
 - La lista de facturas permite ordenar por estado; ordenar por estado alterna el orden de `unpaid` y `issued`.
-- `/invoices/{invoiceNumber}` muestra estado, totales, vista previa HTML guardada y ofrece una acción de una sola vía "Marcar como pagada" para facturas impagas.
+- `/invoices/{invoiceNumber}` muestra estado, totales, vista previa HTML guardada y ofrece una acción de una sola vía "Marcar como pagada" para facturas impagas, con un comentario opcional (hasta 500 caracteres). Las facturas creadas como impagas muestran además un historial de estado con fecha, usuario y comentario.
 
 ## Flujo de trabajo de la UI
 
