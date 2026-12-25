@@ -7,6 +7,7 @@
                    target="_blank"
                    rel="noopener noreferrer"
                    class="text-zinc-500 hover:text-zinc-200 transition-colors">nullInvoice</a>
+                <span id="app-version" th:if="${@appVersion.value != null}" th:text="'v' + ${@appVersion.value}">v1.0.0</span>
             </span>
         </div>
     </footer>
