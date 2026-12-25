@@ -7,6 +7,19 @@ changes on main.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-26
+
+### Added
+- **Version in the footer**: every page shows the running version next to the repo link.
+
+### Changed
+- **API errors use the right status code**: bad requests used to return `500`. Broken JSON, invalid values such as `supplierId=abc`, and missing parameters now return `400`, and a wrong content type returns `415`. If your client retries on `500`, check that it handles these codes.
+- **API errors are always JSON**: this now includes unknown `/api/` paths, unsupported methods, and requests that only accept HTML or PDF.
+
+### Fixed
+- **Health check works without an API key**: `GET /api/v1/health` returned `401`, so the documented Docker health check always failed. All other API endpoints still need a key.
+- **UI pages show the error page again**: errors such as an unknown invoice number showed raw JSON in the browser.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

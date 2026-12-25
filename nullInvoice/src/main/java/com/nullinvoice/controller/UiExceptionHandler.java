@@ -9,61 +9,65 @@ import com.nullinvoice.error.InvoiceNotFoundException;
 import java.time.LocalDateTime;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.ui.Model;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.ModelAndView;
 
-@ControllerAdvice(basePackageClasses = {UiController.class, TemplateUiController.class})
+/**
+ * Shows the error page for UI pages. The few UI endpoints that return data to
+ * page scripts (@ResponseBody) get the same JSON errors as the API.
+ */
+@ControllerAdvice(assignableTypes = {
+    UiController.class,
+    TemplateUiController.class,
+    AuthController.class,
+    AdminController.class
+})
 @Slf4j
 public class UiExceptionHandler {
 
-    @ExceptionHandler(InvoiceNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public String handleInvoiceNotFound(InvoiceNotFoundException ex, Model model) {
-        return renderError(model, 404, ex.getMessage());
-    }
-
-    @ExceptionHandler(ClientNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public String handleClientNotFound(ClientNotFoundException ex, Model model) {
-        return renderError(model, 404, ex.getMessage());
+    @ExceptionHandler({InvoiceNotFoundException.class, ClientNotFoundException.class})
+    public Object handleNotFound(Exception ex, HandlerMethod endpoint) {
+        return error(endpoint, HttpStatus.NOT_FOUND, ex.getMessage(), false);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public String handleBadRequest(IllegalArgumentException ex, Model model) {
-        return renderError(model, 400, ex.getMessage());
+    public Object handleBadRequest(IllegalArgumentException ex, HandlerMethod endpoint) {
+        return error(endpoint, HttpStatus.BAD_REQUEST, ex.getMessage(), false);
     }
 
     @ExceptionHandler(ConfigurationException.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public String handleConfigurationError(ConfigurationException ex, Model model) {
-        return renderError(model, 500, ex.getMessage(), true);
+    public Object handleConfigurationError(ConfigurationException ex, HandlerMethod endpoint) {
+        return error(endpoint, HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), true);
     }
 
     @ExceptionHandler(IllegalStateException.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public String handleIllegalState(IllegalStateException ex, Model model) {
-        return renderError(model, 500, ex.getMessage());
+    public Object handleIllegalState(IllegalStateException ex, HandlerMethod endpoint) {
+        return error(endpoint, HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), false);
     }
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public String handleGeneric(Exception ex, Model model) {
-        log.error("Unhandled UI exception", ex);
-        return renderError(model, 500, "An unexpected error occurred");
+    public Object handleGeneric(Exception ex, HandlerMethod endpoint) {
+        return ClientError.from(ex)
+                .map(error -> error(endpoint, error.status(), error.message(), false))
+                .orElseGet(() -> {
+                    log.error("Unhandled UI exception", ex);
+                    return error(endpoint, HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", false);
+                });
     }
 
-    private String renderError(Model model, int statusCode, String message) {
-        return renderError(model, statusCode, message, false);
-    }
-
-    private String renderError(Model model, int statusCode, String message, boolean isConfigError) {
-        model.addAttribute("statusCode", statusCode);
-        model.addAttribute("errorMessage", message);
-        model.addAttribute("timestamp", LocalDateTime.now());
-        model.addAttribute("isConfigError", isConfigError);
-        return "error";
+    private Object error(HandlerMethod endpoint, HttpStatusCode status, String message, boolean isConfigError) {
+        if (endpoint.hasMethodAnnotation(ResponseBody.class)) {
+            return ApiExceptionHandler.json(status, message);
+        }
+        ModelAndView page = new ModelAndView("error", status);
+        page.addObject("statusCode", status.value());
+        page.addObject("errorMessage", message);
+        page.addObject("timestamp", LocalDateTime.now());
+        page.addObject("isConfigError", isConfigError);
+        return page;
     }
 }
