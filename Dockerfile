@@ -4,6 +4,8 @@ WORKDIR /app
 COPY nullInvoice/pom.xml ./pom.xml
 RUN mvn dependency:go-offline -B
 COPY nullInvoice/src ./src
+# The build reads it from the folder above the Maven project, as in the repo.
+COPY VERSION /VERSION
 RUN mvn clean package -DskipTests -B
 
 # Runtime stage
