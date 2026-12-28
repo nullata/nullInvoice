@@ -3,8 +3,8 @@
 // See the LICENSE file in the project root for details.
 package com.nullinvoice.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.nullinvoice.dto.GenerateInvoiceRequest;
 import com.nullinvoice.entity.InvoiceRequest;
 import com.nullinvoice.entity.Invoices;
@@ -189,7 +189,7 @@ class InvoiceQueueProcessorTest {
         // proves templateId + templateName survive the queue's Jackson round-trip and reach
         // InvoiceService.generateInvoice with the same values. Uses a real ObjectMapper so
         // any future field/alias change on the DTO would break this test.
-        ObjectMapper realMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        ObjectMapper realMapper = JsonMapper.builder().build();
         InvoiceQueueProcessor realMapperProcessor = new InvoiceQueueProcessor(
                 requestRepository, invoiceRepository, invoiceService, realMapper);
 
