@@ -4,7 +4,7 @@ Guide for developers contributing to or customizing nullInvoice.
 
 ## Technology Stack
 
-- Java 21, Spring Boot 3.5.3
+- Java 25, Spring Boot 4.0.9
 - MariaDB + JPA
 - Thymeleaf (UI)
 - OpenHTMLToPDF (PDFBox)
@@ -211,7 +211,7 @@ The project was built with NetBeans and includes `nbactions.xml` for IDE integra
 ### IntelliJ IDEA
 
 1. Import as Maven project
-2. Set JDK to Java 21
+2. Set JDK to Java 25
 3. Enable annotation processing
 4. Set environment variables in run configurations
 

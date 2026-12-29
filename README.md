@@ -141,7 +141,7 @@ flowchart LR
 
 ## Quick start
 
-You need Docker with Docker Compose, and a MariaDB 10.5+ or MySQL 8.0+ database. The compose file doesn't include a database. See [Database Setup](docs/extended/DEPLOYMENT.md#database-setup) for creating one.
+You need Docker with Docker Compose, and a MariaDB 10.6+ or MySQL 8.0+ database. The compose file doesn't include a database. See [Database Setup](docs/extended/DEPLOYMENT.md#database-setup) for creating one.
 
 ```bash
 git clone https://github.com/nullata/nullInvoice.git
@@ -213,7 +213,7 @@ Every endpoint, with examples: [API Reference](docs/extended/API.md).
 | [Development](docs/extended/DEVELOPMENT.md) | Building, testing, migrations, translations |
 | [Release Notes](docs/RELEASE-NOTES.md) | What changed in each version |
 
-**Built with** Java 21, Spring Boot 3.5, MariaDB, Flyway, Thymeleaf, Tailwind CSS and OpenHTMLToPDF.
+**Built with** Java 25, Spring Boot 4.0.9, MariaDB, Flyway, Thymeleaf, Tailwind CSS and OpenHTMLToPDF.
 
 ## License
 

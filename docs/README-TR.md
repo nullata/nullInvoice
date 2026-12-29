@@ -84,9 +84,9 @@
 - Docker Compose
 
 **Yerel geliştirme için:**
-- Java 21 (JDK - Eclipse Temurin veya OpenJDK)
+- Java 25 (JDK - Eclipse Temurin veya OpenJDK)
 - Maven 3.9+
-- MariaDB 10.5+ (veya MySQL 8.0+)
+- MariaDB 10.6+ (veya MySQL 8.0+)
 
 ### Docker Dağıtımı
 
@@ -196,7 +196,7 @@ Konulara göre düzenlenmiş ayrıntılı kılavuzlar:
 
 ## Teknoloji Yığını
 
-- Java 21, Spring Boot 3.5.3
+- Java 25, Spring Boot 4.0.9
 - MariaDB + JPA
 - Thymeleaf (Kullanıcı Arayüzü)
 - OpenHTMLToPDF (PDFBox)

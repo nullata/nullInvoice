@@ -19,8 +19,7 @@
     </parent>
 
     <properties>
-        <java.version>21</java.version>
-        <maven.compiler.release>21</maven.compiler.release>
+        <java.version>25</java.version>
         <openhtmltopdf.version>1.0.10</openhtmltopdf.version>
         <springdoc.version>3.0.2</springdoc.version>
         <exec.mainClass>com.nullinvoice.NullInvoiceApplication</exec.mainClass>
@@ -116,15 +115,15 @@
             <scope>runtime</scope>
             <optional>true</optional>
         </dependency>
+        <!-- JAXB: the entities carry XML annotations, so the API and a runtime are
+             both needed. Versions come from Boot's dependency management. -->
         <dependency>
             <groupId>jakarta.xml.bind</groupId>
             <artifactId>jakarta.xml.bind-api</artifactId>
-            <version>4.0.2</version>
         </dependency>
         <dependency>
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-runtime</artifactId>
-            <version>4.0.5</version>
         </dependency>
     </dependencies>
 
@@ -134,13 +133,23 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- JDK 23+ no longer runs annotation processors found on the classpath,
+                 so Lombok and the configuration processor must be named here. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.0</version>
                 <configuration>
-                    <source>${java.version}</source>
-                    <target>${java.version}</target>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-configuration-processor</artifactId>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <!-- Puts the repo's VERSION file on the classpath for the footer. -->

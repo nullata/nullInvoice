@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21' # matches the eclipse-temurin-21 images in Dockerfile
+          java-version: '25' # matches the eclipse-temurin-25 images in Dockerfile
           cache: maven
           cache-dependency-path: nullInvoice/pom.xml
 

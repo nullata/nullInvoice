@@ -18,11 +18,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Characterization test for the Boot 4 migration (issue #1): the pessimistic
@@ -53,6 +58,9 @@ class InvoiceNumberingConcurrencyTest {
     @Autowired
     private PartyProfileService partyProfileService;
 
+    @Autowired
+    private PlatformTransactionManager txManager;
+
     @Test
     void concurrentGenerate_sameSupplier_distinctSequentialNumbers() throws Exception {
         TemplateForm form = new TemplateForm();
@@ -73,29 +81,48 @@ class InvoiceNumberingConcurrencyTest {
         // unblocked thread look blocked (or a blocked one look fast)
         invoiceService.generateInvoice(buildRequest(supplierId));
 
-        CountDownLatch bothReady = new CountDownLatch(2);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        Future<Invoices> a = pool.submit(() -> {
-            bothReady.countDown();
-            bothReady.await();
-            return invoiceService.generateInvoice(buildRequest(supplierId));
-        });
-        Future<Invoices> b = pool.submit(() -> {
-            bothReady.countDown();
-            bothReady.await();
-            return invoiceService.generateInvoice(buildRequest(supplierId));
-        });
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        AtomicReference<Future<Invoices>> bFutureRef = new AtomicReference<>();
+        AtomicReference<Invoices> invoiceARef = new AtomicReference<>();
+        try {
+            // A takes the supplier row lock first and only then starts B, so B is
+            // provably racing a held lock. Starting both at once would let B win
+            // the lock, and a broken lock would look identical to a working one.
+            tx.executeWithoutResult(status -> {
+                partyProfileService.lockSupplierForUpdate(supplierId);
 
-        Invoices invoiceA = a.get(30, TimeUnit.SECONDS);
-        Invoices invoiceB = b.get(30, TimeUnit.SECONDS);
-        pool.shutdown();
+                CountDownLatch bStarted = new CountDownLatch(1);
+                bFutureRef.set(pool.submit(() -> {
+                    bStarted.countDown();
+                    return invoiceService.generateInvoice(buildRequest(supplierId));
+                }));
 
-        assertThat(invoiceA.getInvoiceNumber()).isNotEqualTo(invoiceB.getInvoiceNumber());
-        assertThat(invoiceA.getInvoiceNumberInt()).isNotEqualTo(invoiceB.getInvoiceNumberInt());
-        long lo = Math.min(invoiceA.getInvoiceNumberInt(), invoiceB.getInvoiceNumberInt());
-        long hi = Math.max(invoiceA.getInvoiceNumberInt(), invoiceB.getInvoiceNumberInt());
-        assertThat(hi - lo).as("numbers must be consecutive — no gaps, no duplicates").isEqualTo(1);
-        assertThat(invoiceRepository.count()).isEqualTo(3); // warmup + the race pair
+                try {
+                    assertThat(bStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                // B is still waiting on the row A holds
+                assertThatThrownBy(() -> bFutureRef.get().get(300, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+
+                invoiceARef.set(invoiceService.generateInvoice(buildRequest(supplierId)));
+            });
+
+            // B acquires the lock once A commits and takes the next number
+            Invoices invoiceA = invoiceARef.get();
+            Invoices invoiceB = bFutureRef.get().get(10, TimeUnit.SECONDS);
+
+            assertThat(invoiceA.getInvoiceNumber()).isNotEqualTo(invoiceB.getInvoiceNumber());
+            long lo = Math.min(invoiceA.getInvoiceNumberInt(), invoiceB.getInvoiceNumberInt());
+            long hi = Math.max(invoiceA.getInvoiceNumberInt(), invoiceB.getInvoiceNumberInt());
+            assertThat(hi - lo).as("numbers must be consecutive — no gaps, no duplicates").isEqualTo(1);
+            assertThat(invoiceRepository.count()).isEqualTo(3); // warmup + the race pair
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private GenerateInvoiceRequest buildRequest(Long supplierId) {

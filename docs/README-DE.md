@@ -136,7 +136,7 @@ Für umfassendes Finanzmanagement integrieren Sie nullInvoice mit einem dedizier
 
 ## Stack
 
-- Java 21, Spring Boot 3.5.3
+- Java 25, Spring Boot 4.0.9
 - MariaDB + JPA
 - Thymeleaf (UI)
 - OpenHTMLToPDF (PDFBox)
@@ -151,9 +151,9 @@ Für umfassendes Finanzmanagement integrieren Sie nullInvoice mit einem dedizier
 
 **Für lokale Entwicklung:**
 
-- Java 21 (JDK - Eclipse Temurin oder OpenJDK)
+- Java 25 (JDK - Eclipse Temurin oder OpenJDK)
 - Maven 3.9+
-- MariaDB 10.5+ (oder MySQL 8.0+)
+- MariaDB 10.6+ (oder MySQL 8.0+)
 - Tailwind CSS Standalone-Binary (für den CSS-Build - von [GitHub releases](https://github.com/tailwindlabs/tailwindcss/releases))
 
 ## Datenbank einrichten

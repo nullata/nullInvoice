@@ -78,9 +78,9 @@ This ensures data integrity and compliance with financial record-keeping require
 
 ### Prerequisites
 
-- Java 21 (JDK - Eclipse Temurin or OpenJDK)
+- Java 25 (JDK - Eclipse Temurin or OpenJDK)
 - Maven 3.9+
-- MariaDB 10.5+ (or MySQL 8.0+)
+- MariaDB 10.6+ (or MySQL 8.0+)
 - Tailwind CSS standalone binary (for building CSS - from [GitHub releases](https://github.com/tailwindlabs/tailwindcss/releases))
 
 ### Setup

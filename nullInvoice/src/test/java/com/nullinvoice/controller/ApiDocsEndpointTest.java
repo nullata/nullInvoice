@@ -14,6 +14,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Characterization test for the Boot 4 migration (issue #1): springdoc 2.x
@@ -41,12 +43,21 @@ class ApiDocsEndpointTest {
     }
 
     @Test
-    void swaggerUiEndpoint_isAlive() throws Exception {
-        // /swagger is permitAll in SecurityConfig; it must keep resolving —
-        // springdoc answers with a redirect or the UI itself, never 404
-        mockMvc.perform(get("/swagger"))
-                .andExpect(result -> assertThat(result.getResponse().getStatus())
-                        .as("swagger UI must stay reachable")
-                        .isNotEqualTo(404));
+    void swaggerUiEndpoint_servesTheUi() throws Exception {
+        // springdoc redirects /swagger to the UI webjar. SecurityConfig requires
+        // authentication for /swagger; the test profile's chain permits it. A 404
+        // or a 500 here means the springdoc 3 swap lost the UI.
+        MvcResult redirect = mockMvc.perform(get("/swagger"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        String target = UriComponentsBuilder
+                .fromUriString(redirect.getResponse().getRedirectedUrl())
+                .build()
+                .getPath();
+        assertThat(target).contains("swagger-ui");
+
+        mockMvc.perform(get(target))
+                .andExpect(status().isOk());
     }
 }
