@@ -75,8 +75,8 @@ class InvoiceServiceTest {
                 partyProfileService,
                 templateService,
                 invoiceTemplateService,
-                historyRepository
-        );
+                historyRepository,
+                new PdfService());
     }
 
     // === formatInvoiceFilename ===

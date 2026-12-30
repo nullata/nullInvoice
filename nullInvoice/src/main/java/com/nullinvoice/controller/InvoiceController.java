@@ -64,24 +64,22 @@ public class InvoiceController {
         @ApiResponse(responseCode = "400", description = "Validation error")
     })
     public ResponseEntity<?> generateInvoice(@Valid @RequestBody GenerateInvoiceRequest request) {
-        Invoices invoice = invoiceService.generateInvoice(request);
-        GenerateInvoiceResponse response = GenerateInvoiceResponse.builder()
-                .status(invoice.getStatus())
-                .message("invoice generated")
-                .invoiceNumber(invoice.getInvoiceNumber())
-                .issueDate(mapper.toLocalDate(invoice.getIssueDate()))
-                .build();
-
         String responseType = request.getResponseType() == null ? "number" : request.getResponseType().toLowerCase(Locale.ROOT);
         if (responseType.isBlank() || responseType.equals("number")) {
-            return ResponseEntity.ok(response);
+            Invoices invoice = invoiceService.generateInvoice(request);
+            return ResponseEntity.ok(GenerateInvoiceResponse.builder()
+                    .status(invoice.getStatus())
+                    .message("invoice generated")
+                    .invoiceNumber(invoice.getInvoiceNumber())
+                    .issueDate(mapper.toLocalDate(invoice.getIssueDate()))
+                    .build());
         }
         if (!responseType.equals("pdf")) {
             throw new IllegalArgumentException("response_type must be 'number' or 'pdf'");
         }
 
-        String html = templateService.resolveInvoiceHtml(invoice);
-        byte[] pdfBytes = pdfService.renderPdf(html);
+        InvoiceService.InvoicePdf pdf = invoiceService.generateInvoicePdf(request);
+        Invoices invoice = pdf.invoice();
         String filename = invoiceService.formatInvoiceFilename(invoice);
 
         ContentDisposition contentDisposition = ContentDisposition.attachment()
@@ -94,7 +92,7 @@ public class InvoiceController {
                 .header("X-Invoice-Status", invoice.getStatus())
                 .header("X-Invoice-Issue-Date", mapper.toLocalDate(invoice.getIssueDate()).toString())
                 .contentType(MediaType.APPLICATION_PDF)
-                .body(pdfBytes);
+                .body(pdf.content());
     }
 
     @GetMapping("/invoices/{invoiceNumber}")

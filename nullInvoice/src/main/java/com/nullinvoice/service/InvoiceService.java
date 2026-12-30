@@ -52,6 +52,11 @@ public class InvoiceService {
     private final TemplateService templateService;
     private final InvoiceTemplateService invoiceTemplateService;
     private final InvoiceStatusHistoryRepository historyRepository;
+    private final PdfService pdfService;
+
+    public record InvoicePdf(Invoices invoice, byte[] content) {
+
+    }
 
     @Transactional
     public Invoices generateInvoice(GenerateInvoiceRequest request) {
@@ -66,6 +71,16 @@ public class InvoiceService {
     @Transactional
     public Invoices generateInvoice(GenerateInvoiceRequest request, boolean markUnpaid) {
         return generateInternal(request, markUnpaid, null);
+    }
+
+    /**
+     * Generates an invoice and its PDF in one transaction, so that a failed PDF
+     * leaves no invoice behind and uses no invoice number.
+     */
+    @Transactional
+    public InvoicePdf generateInvoicePdf(GenerateInvoiceRequest request) {
+        Invoices invoice = generateInternal(request, false, null);
+        return new InvoicePdf(invoice, pdfService.renderPdf(invoice.getInvoiceHtml()));
     }
 
     private Invoices generateInternal(GenerateInvoiceRequest request, boolean markUnpaid, Long requestId) {
