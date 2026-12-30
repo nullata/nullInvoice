@@ -131,6 +131,7 @@
                             <label class="block text-sm font-medium text-zinc-300 mb-1" th:text="#{templates.editor.html_label}">Template HTML (Thymeleaf)</label>
                             <textarea id="templateHtml" th:field="*{html}" required
                                       class="input-field w-full min-h-[300px] rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none"></textarea>
+                            <p th:if="${#fields.hasErrors('html')}" th:errors="*{html}" class="text-rose-400 text-sm mt-1"></p>
                         </div>
 
                         <div class="flex items-center gap-2">

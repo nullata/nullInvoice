@@ -80,6 +80,13 @@ public class TemplateService {
         }
     }
 
+    /**
+     * Fills a template with a sample invoice, without hiding errors like the preview does.
+     */
+    public String renderSample(String templateHtml) {
+        return renderInvoice(sampleInvoice(), templateHtml);
+    }
+
     private Map<String, String> buildVariables(Invoices invoice, InvoiceLocale invoiceLocale) {
         Map<String, String> vars = new HashMap<>();
         String currencyCode = invoice.getCurrencyCode();

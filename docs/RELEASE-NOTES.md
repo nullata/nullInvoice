@@ -7,7 +7,7 @@ changes on main.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.4.6] - 2026-12-30
+## [1.4.7] - 2026-12-30
 
 ### Changed
 - **Spring Boot 4**: the application now runs on Spring Boot 4.0.9 instead of 3.5.3. Framework, Hibernate, Spring Security and Flyway all move up with it. Existing `application.yml` settings and environment variables keep working unchanged.
@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The image now runs on Java 25.** Docker users need to do nothing — it is bundled. Building or running the jar yourself now needs JDK 25.
 
 ### Fixed
+- **Broken templates can no longer be saved**: a template that can't be turned into a PDF, for example because of an unclosed tag, is now rejected with the reason. Before, invoices could be created with it, but their PDFs could never be downloaded. Templates that are already saved are not checked until they are saved again. (#17)
 - **One broken invoice no longer breaks the ZIP export**: an invoice whose PDF can't be created cut the download off, leaving a file that couldn't be opened. It is now skipped and listed in `_export_errors.txt`. (#15)
 - **The VAT total is rounded once per rate**: it was rounded on every line and then added up, so three lines of 0.33 at 20% gave 0.21 instead of 0.20. The VAT shown on each line is still rounded on its own, so the lines may not add up exactly to the total. Existing invoices stay as they are. (#18)
 - **Item tax rates keep their decimals**: a rate of 7.5% was stored, and returned by the API, as 8%. The tax amounts and the documents were right. Rates now keep two decimals as a percentage. Invoices created before this version keep the rate they were stored with. (#14)
@@ -29,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Template line endings**: saving a template in the browser no longer changes its line endings. They are now always stored as plain newlines, so saving an unchanged template leaves its text as it was.
 
 ### Internal
-- Test suite grows from 212 to 242 tests (four of them need a MariaDB), adding checks that pin behaviour across the upgrade: migration support is present, `/openapi` and `/swagger` stay live, an invoice request written by the previous version still processes, two simultaneous generates for one supplier still produce distinct sequential numbers, and PDF output still renders Cyrillic text with an embedded font.
+- Test suite grows from 212 to 251 tests (four of them need a MariaDB), adding checks that pin behaviour across the upgrade: migration support is present, `/openapi` and `/swagger` stay live, an invoice request written by the previous version still processes, two simultaneous generates for one supplier still produce distinct sequential numbers, and PDF output still renders Cyrillic text with an embedded font.
 - Database migration wiring and inline client data parsing were verified to survive the upgrade; neither ever failed in a released version.
 - Dropped unused dependencies (EclipseLink and a log encoder).
 

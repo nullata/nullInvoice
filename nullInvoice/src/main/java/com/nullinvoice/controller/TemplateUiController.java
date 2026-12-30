@@ -8,11 +8,13 @@ import com.nullinvoice.dto.TemplateForm;
 import com.nullinvoice.entity.InvoiceTemplates;
 import com.nullinvoice.service.InvoiceTemplateService;
 import com.nullinvoice.service.PartyProfileService;
+import com.nullinvoice.service.PdfService;
 import com.nullinvoice.service.TemplateService;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -37,6 +39,7 @@ public class TemplateUiController {
     private final InvoiceTemplateService invoiceTemplateService;
     private final TemplateService templateService;
     private final PartyProfileService partyProfileService;
+    private final PdfService pdfService;
 
     @GetMapping
     public String listTemplates(
@@ -80,6 +83,9 @@ public class TemplateUiController {
             @CookieValue(name = "selectedSupplierId", required = false) Long supplierId,
             Model model,
             RedirectAttributes redirectAttributes) {
+        if (!bindingResult.hasErrors()) {
+            rejectIfNoPdf(form, bindingResult);
+        }
         if (bindingResult.hasErrors()) {
             model.addAttribute("templates", invoiceTemplateService.listTemplates());
             model.addAttribute("suppliers", partyProfileService.listSuppliers());
@@ -110,6 +116,19 @@ public class TemplateUiController {
     @ResponseBody
     public String previewTemplate(@RequestBody String html) {
         return templateService.renderPreview(html);
+    }
+
+    /**
+     * Invoices keep the HTML they were created with, so a broken template has to be stopped here.
+     */
+    private void rejectIfNoPdf(TemplateForm form, BindingResult bindingResult) {
+        try {
+            pdfService.renderPdf(templateService.renderSample(form.getHtml()));
+        } catch (RuntimeException ex) {
+            String reason = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
+            bindingResult.rejectValue("html", "templates.editor.pdf_error", new Object[]{reason},
+                    "No PDF can be created from this template: " + reason);
+        }
     }
 
     private void addNavAttributes(Model model, Long supplierId) {
