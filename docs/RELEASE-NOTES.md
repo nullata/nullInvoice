@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Spring Boot 4**: the application now runs on Spring Boot 4.0.9 instead of 3.5.3. Framework, Hibernate, Spring Security and Flyway all move up with it. Existing `application.yml` settings and environment variables keep working unchanged.
 - **MariaDB 10.6 is now the minimum supported version**: the database floor rose with the persistence layer. Older MariaDB releases still start but log a compatibility warning, and are no longer tested. MySQL 8.0 and up are unaffected. Docker users with an older database must upgrade it — nothing else in a Docker setup changes.
-- **Rolling back**: take a database backup before upgrading. To revert, run the `1.3.1` image, which is the recorded rollback version. Let the async queue finish first: `1.3.1` has not been tested with requests queued by this version.
+- **Rolling back is not supported**: back up your database before upgrading. Once this version has started, you can't go back to an older one on the same database.
 - **JSON responses list fields in a different order**: the JSON library moves to Jackson 3, which orders fields alphabetically instead of in declaration order. Field names, types and values are unchanged, so clients that read specific fields are unaffected; anything comparing raw JSON text will need updating.
 - **Malformed request bodies are rejected more strictly**: a JSON body with trailing content after the object, which used to be accepted, now returns `400`.
 - **Swagger UI and the OpenAPI document move to springdoc 3.** Paths are unchanged: the document is still at `/openapi` and the UI at `/swagger`.
