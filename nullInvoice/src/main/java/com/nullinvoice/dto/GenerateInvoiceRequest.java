@@ -22,10 +22,12 @@ public class GenerateInvoiceRequest {
             allowableValues = {"number", "pdf"}, example = "number")
     private String responseType;
 
+    @JsonAlias("issue_date")
     @JsonFormat(pattern = "yyyy-MM-dd")
     @Schema(description = "Invoice issue date (optional, defaults to today)", example = "2026-01-16")
     private LocalDate issueDate;
 
+    @JsonAlias("due_date")
     @JsonFormat(pattern = "yyyy-MM-dd")
     @Schema(description = "Invoice due date (optional)", example = "2026-01-30")
     private LocalDate dueDate;

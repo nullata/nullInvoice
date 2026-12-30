@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for details.
 package com.nullinvoice.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -23,6 +24,7 @@ public class GenerateInvoiceItemDto {
     private BigDecimal quantity;
 
     @NotNull
+    @JsonAlias("unit_price")
     @DecimalMin("0.00")
     @Schema(description = "Unit price", required = true, example = "150.00")
     private BigDecimal unitPrice;
@@ -31,6 +33,7 @@ public class GenerateInvoiceItemDto {
     @Schema(description = "Discount amount (optional, defaults to 0)", example = "0")
     private BigDecimal discount;
 
+    @JsonAlias("tax_rate")
     @DecimalMin("0.00")
     @Schema(description = "Tax rate as decimal, e.g. 0.20 for 20% (optional, defaults to supplier's default tax rate)", example = "0.20")
     private BigDecimal taxRate;

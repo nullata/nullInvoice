@@ -21,6 +21,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -155,6 +157,37 @@ class InvoiceApiControllerTest {
         List<Invoices> invoices = invoiceRepository.findAll();
         assertThat(invoices).hasSize(1);
         assertThat(invoices.get(0).getTemplateId().getName()).isEqualTo("Alt Template");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "issue_date, due_date, unit_price, tax_rate",
+        "issueDate,  dueDate,  unitPrice,  taxRate"
+    })
+    void generateInvoice_acceptsDocumentedFieldNames(String issueDate, String dueDate, String unitPrice, String taxRate) throws Exception {
+        invoiceTemplateService.saveTemplate(buildTemplateForm("Default API Template", true));
+        Parties supplier = partyProfileService.saveSupplierProfile(null, buildSupplierDto("API Supplier"));
+
+        String body = """
+                {
+                  "supplier_id": %d,
+                  "%s": "2026-01-16",
+                  "%s": "2026-01-30",
+                  "client": {"name": "Client Co", "addressLine1": "123 Main St", "city": "Sofia", "country": "BG"},
+                  "items": [{"description": "Service", "quantity": 1, "%s": 1000, "%s": 0.2}]
+                }
+                """.formatted(supplier.getId(), issueDate, dueDate, unitPrice, taxRate);
+
+        mockMvc.perform(post("/api/v1/invoices/generate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issueDate").value("2026-01-16"));
+
+        Invoices invoice = invoiceRepository.findAll().get(0);
+        assertThat(invoice.getDueDate()).isNotNull();
+        assertThat(invoice.getSubtotal()).isEqualByComparingTo("1000.00");
+        assertThat(invoice.getTaxTotal()).isEqualByComparingTo("200.00");
     }
 
     @Test
