@@ -183,6 +183,20 @@ X-Invoice-Issue-Date: 2026-01-16
 
 The PDF response includes invoice metadata in custom response headers (`X-Invoice-Number`, `X-Invoice-Status`, `X-Invoice-Issue-Date`), allowing your application to store the invoice details while receiving the PDF file directly.
 
+### VAT rounding
+
+VAT is rounded as in **EN 16931**, the official EU standard for electronic
+invoices (rule [BR-CO-17](https://docs.peppol.eu/poacc/billing/3.0/rules/ubl-tc434/BR-CO-17/)):
+
+- The lines are added up for each VAT rate. The VAT is calculated on that sum
+  and rounded once per rate, to 2 decimals.
+- Line amounts are also rounded to 2 decimals. Half a cent rounds up.
+- The VAT shown on each line is rounded on its own, so the lines may not add up
+  exactly to the VAT total.
+
+Example: 3 lines of 0.33 at 20% show 0.07 VAT each, but the VAT total is
+0.99 × 20% = 0.20.
+
 ## Invoice Listing and Filtering
 
 `GET /api/v1/invoices`
