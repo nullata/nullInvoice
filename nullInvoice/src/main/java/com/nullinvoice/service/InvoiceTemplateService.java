@@ -102,7 +102,7 @@ public class InvoiceTemplateService {
                 : new InvoiceTemplates();
 
         template.setName(form.getName().trim());
-        template.setHtml(ensureXmlDeclaration(form.getHtml()));
+        template.setHtml(ensureXmlDeclaration(normalizeNewlines(form.getHtml())));
         template.setIsDefault(form.isDefaultTemplate());
         if (isNew) {
             template.setCreatedAt(new Date());
@@ -162,6 +162,18 @@ public class InvoiceTemplateService {
         String sourceKey = supplierTemplate != null ? "supplier" : (globalTemplate != null ? "global" : null);
 
         return new TemplateIndicator(templateName, sourceKey);
+    }
+
+    /**
+     * Normalizes CRLF and lone CR line endings to plain newlines.
+     * A browser submits textarea contents with CRLF, so without this every save
+     * rewrites the stored template body, and the stored text depends on who saved it last.
+     */
+    private String normalizeNewlines(String html) {
+        if (html == null) {
+            return null;
+        }
+        return html.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     /**

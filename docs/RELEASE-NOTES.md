@@ -7,6 +7,25 @@ changes on main.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-28
+
+### Changed
+- **Spring Boot 4**: the application now runs on Spring Boot 4.0.9 instead of 3.5.3. Framework, Hibernate, Spring Security and Flyway all move up with it. Existing `application.yml` settings and environment variables keep working unchanged.
+- **MariaDB 10.6 is now the minimum supported version**: the database floor rose with the persistence layer. Older MariaDB releases still start but log a compatibility warning, and are no longer tested. MySQL 8.0 and up are unaffected. Docker users with an older database must upgrade it — nothing else in a Docker setup changes.
+- **Rolling back**: take a database backup before upgrading. To revert, run the `1.3.1` image, which is the recorded rollback version. Let the async queue finish first: `1.3.1` has not been tested with requests queued by `1.4.0`.
+- **JSON responses list fields in a different order**: the JSON library moves to Jackson 3, which orders fields alphabetically instead of in declaration order. Field names, types and values are unchanged, so clients that read specific fields are unaffected; anything comparing raw JSON text will need updating.
+- **Malformed request bodies are rejected more strictly**: a JSON body with trailing content after the object, which used to be accepted, now returns `400`.
+- **Swagger UI and the OpenAPI document move to springdoc 3.** Paths are unchanged: the document is still at `/openapi` and the UI at `/swagger`.
+- **The image now runs on Java 25.** Docker users need to do nothing — it is bundled. Building or running the jar yourself now needs JDK 25.
+
+### Fixed
+- **Template line endings**: saving a template in the browser no longer changes its line endings. They are now always stored as plain newlines, so saving an unchanged template leaves its text as it was.
+
+### Internal
+- Test suite grows from 212 to 221 tests, adding checks that pin behaviour across the upgrade: migration support is present, `/openapi` and `/swagger` stay live, an invoice request written by the previous version still processes, two simultaneous generates for one supplier still produce distinct sequential numbers, and PDF output still renders Cyrillic text with an embedded font.
+- Database migration wiring and inline client data parsing were verified to survive the upgrade; neither ever failed in a released version.
+- Dropped unused dependencies (EclipseLink and a log encoder).
+
 ## [1.3.1] - 2026-12-26
 
 ### Added
