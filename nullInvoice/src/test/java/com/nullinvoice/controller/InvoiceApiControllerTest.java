@@ -190,6 +190,44 @@ class InvoiceApiControllerTest {
         assertThat(invoice.getTaxTotal()).isEqualByComparingTo("200.00");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        // items as "count x price @ rate", then the expected subtotal, VAT and total
+        "1x100.00@0.2, 100.00, 20.00, 120.00",
+        "3x0.33@0.2, 0.99, 0.20, 1.19",
+        "10x0.12@0.2, 1.20, 0.24, 1.44",
+        "3x0.33@0.2 3x0.33@0.09, 1.98, 0.29, 2.27",
+        "2x0.33@0.2 1x0.33@0.20, 0.99, 0.20, 1.19"
+    })
+    void generateInvoice_roundsVatOncePerRate(String lines, String subtotal, String tax, String total) throws Exception {
+        invoiceTemplateService.saveTemplate(buildTemplateForm("Default API Template", true));
+        Parties supplier = partyProfileService.saveSupplierProfile(null, buildSupplierDto("API Supplier"));
+        StringBuilder items = new StringBuilder();
+        for (String line : lines.split(" ")) {
+            String[] parts = line.split("[x@]");
+            for (int i = 0; i < Integer.parseInt(parts[0]); i++) {
+                items.append(items.isEmpty() ? "" : ",").append("{\"description\":\"Item\",\"quantity\":1,\"unit_price\":")
+                        .append(parts[1]).append(",\"tax_rate\":").append(parts[2]).append("}");
+            }
+        }
+
+        mockMvc.perform(post("/api/v1/invoices/generate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "supplier_id": %d,
+                          "client": {"name": "Client Co", "addressLine1": "123 Main St", "city": "Sofia", "country": "BG"},
+                          "items": [%s]
+                        }
+                        """.formatted(supplier.getId(), items)))
+                .andExpect(status().isOk());
+
+        Invoices invoice = invoiceRepository.findAll().get(0);
+        assertThat(invoice.getSubtotal()).isEqualByComparingTo(subtotal);
+        assertThat(invoice.getTaxTotal()).isEqualByComparingTo(tax);
+        assertThat(invoice.getTotal()).isEqualByComparingTo(total);
+    }
+
     @Test
     void generateInvoice_withUnknownTemplateName_returnsBadRequest() throws Exception {
         // seed a default template so only the template lookup fails
