@@ -36,18 +36,17 @@ public class ZipExportService {
         try (ZipOutputStream zipOut = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
             for (Invoices invoice : invoices) {
                 String filename = invoiceService.formatInvoiceFilename(invoice);
+                byte[] pdfBytes;
                 try {
-                    String html = templateService.resolveInvoiceHtml(invoice);
-                    byte[] pdfBytes = pdfService.renderPdf(html);
-
-                    ZipEntry entry = new ZipEntry(filename);
-                    zipOut.putNextEntry(entry);
-                    zipOut.write(pdfBytes);
-                    zipOut.closeEntry();
-                } catch (IOException e) {
+                    pdfBytes = pdfService.renderPdf(templateService.resolveInvoiceHtml(invoice));
+                } catch (RuntimeException e) {
                     log.error("Failed to generate PDF for invoice {}: {}", invoice.getInvoiceNumber(), e.getMessage(), e);
                     errors.add(formatError(invoice, e));
+                    continue;
                 }
+                zipOut.putNextEntry(new ZipEntry(filename));
+                zipOut.write(pdfBytes);
+                zipOut.closeEntry();
             }
 
             if (!errors.isEmpty()) {

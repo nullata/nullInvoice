@@ -9,10 +9,16 @@ import com.nullinvoice.repository.InvoiceRepository;
 import com.nullinvoice.service.AuthenticationService;
 import com.nullinvoice.service.InvoiceTemplateService;
 import com.nullinvoice.service.PartyProfileService;
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,7 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** A failed generate request creates no invoice and uses no invoice number. Uses a real server and an API key. */
+/** A failed generate request creates no invoice, and a broken invoice does not break the ZIP export. Uses a real server and an API key. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.datasource.url=jdbc:h2:mem:nullinvoice_failed_invoice;MODE=MariaDB;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
     "spring.datasource.username=sa",
@@ -99,12 +105,37 @@ class FailedInvoiceTest {
         assertThat(generate("\"response_type\":\"pdf\",\"notes\":\"a\\u000bb\"").statusCode()).isEqualTo(200);
     }
 
+    @Test
+    void zipExport_skipsAnInvoiceThatCannotBeRendered() throws Exception {
+        Long id = parties.saveSupplierProfile(null, supplier("Zip")).getId();
+        String first = generate(id, "\"response_type\":\"pdf\"").headers().firstValue("X-Invoice-Number").orElseThrow();
+        assertThat(generate(id, "\"template_name\":\"Broken\"").statusCode()).isEqualTo(200);
+        String last = generate(id, "\"response_type\":\"pdf\"").headers().firstValue("X-Invoice-Number").orElseThrow();
+
+        byte[] body = HttpClient.newHttpClient().send(call("/api/v1/invoices/export/zip?supplierId=" + id).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray()).body();
+
+        Map<String, String> files = new LinkedHashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(body))) {
+            for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                files.put(entry.getName(), new String(zip.readAllBytes(), StandardCharsets.ISO_8859_1));
+            }
+        }
+        String broken = String.format("%0" + first.length() + "d", Long.parseLong(first) + 1);
+        assertThat(files).containsOnlyKeys("Zip_" + first + ".pdf", "Zip_" + last + ".pdf", "_export_errors.txt");
+        assertThat(files.get("_export_errors.txt")).contains("Invoice: " + broken).doesNotContain("Invoice: " + first, "Invoice: " + last);
+    }
+
     private long nextNumber() throws Exception {
         return Long.parseLong(generate("\"response_type\":\"pdf\"").headers().firstValue("X-Invoice-Number").orElseThrow());
     }
 
     private HttpResponse<byte[]> generate(String extra) throws Exception {
-        String body = "{\"supplier_id\":" + supplierId + "," + extra + ",\"client\":{\"name\":\"C\",\"addressLine1\":\"a\",\"city\":\"b\",\"country\":\"c\"},"
+        return generate(supplierId, extra);
+    }
+
+    private HttpResponse<byte[]> generate(Long supplier, String extra) throws Exception {
+        String body = "{\"supplier_id\":" + supplier + "," + extra + ",\"client\":{\"name\":\"C\",\"addressLine1\":\"a\",\"city\":\"b\",\"country\":\"c\"},"
                 + "\"items\":[{\"description\":\"x\",\"quantity\":1,\"unitPrice\":10}]}";
         return HttpClient.newHttpClient().send(call("/api/v1/invoices/generate").header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofByteArray());
