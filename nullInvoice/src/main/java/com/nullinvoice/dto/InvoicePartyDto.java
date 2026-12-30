@@ -4,11 +4,18 @@
 package com.nullinvoice.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
+// @NoArgsConstructor/@AllArgsConstructor: Jackson 3 only sees public creators, and
+// @Data + @Builder alone leaves this DTO with a package-private constructor —
+// inline client objects in API requests and queued payloads would fail to parse.
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Schema(description = "Party (supplier/client) information. Provide id to reference existing party, or fill in fields to create/update.")
 public class InvoicePartyDto {
 

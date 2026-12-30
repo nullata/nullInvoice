@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for details.
 package com.nullinvoice.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nullinvoice.dto.GenerateInvoiceRequest;
 import com.nullinvoice.entity.InvoiceRequest;
 import com.nullinvoice.entity.Invoices;
@@ -16,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @RequiredArgsConstructor

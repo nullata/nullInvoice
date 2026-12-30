@@ -136,7 +136,7 @@ nullInvoice - это **конвейер генерации счетов**, пр�
 
 ## Стек
 
-- Java 21, Spring Boot 3.5.3
+- Java 25, Spring Boot 4.0.9
 - MariaDB + JPA
 - Thymeleaf (UI)
 - OpenHTMLToPDF (PDFBox)
@@ -151,9 +151,9 @@ nullInvoice - это **конвейер генерации счетов**, пр�
 
 **Для локальной разработки:**
 
-- Java 21 (JDK - Eclipse Temurin или OpenJDK)
+- Java 25 (JDK - Eclipse Temurin или OpenJDK)
 - Maven 3.9+
-- MariaDB 10.5+ (или MySQL 8.0+)
+- MariaDB 10.6+ (или MySQL 8.0+)
 - Standalone-бинарник Tailwind CSS (для сборки CSS - из [GitHub releases](https://github.com/tailwindlabs/tailwindcss/releases))
 
 ## Настройка базы данных

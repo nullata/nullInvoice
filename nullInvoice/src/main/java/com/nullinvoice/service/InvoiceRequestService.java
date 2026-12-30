@@ -3,8 +3,6 @@
 // See the LICENSE file in the project root for details.
 package com.nullinvoice.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nullinvoice.dto.GenerateInvoiceRequest;
 import com.nullinvoice.entity.InvoiceRequest;
 import com.nullinvoice.error.InvoiceRequestNotFoundException;
@@ -12,6 +10,8 @@ import com.nullinvoice.repository.InvoiceRequestRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -38,7 +38,7 @@ public class InvoiceRequestService {
     private String serializePayload(GenerateInvoiceRequest request) {
         try {
             return objectMapper.writeValueAsString(request);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new IllegalArgumentException("failed to serialize invoice request payload", ex);
         }
     }

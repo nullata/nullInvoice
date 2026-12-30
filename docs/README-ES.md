@@ -137,7 +137,7 @@ Para una gestión financiera completa, integre nullInvoice con un sistema contab
 
 ## Stack
 
-- Java 21, Spring Boot 3.5.3
+- Java 25, Spring Boot 4.0.9
 - MariaDB + JPA
 - Thymeleaf (UI)
 - OpenHTMLToPDF (PDFBox)
@@ -152,9 +152,9 @@ Para una gestión financiera completa, integre nullInvoice con un sistema contab
 
 **Para desarrollo local:**
 
-- Java 21 (JDK - Eclipse Temurin u OpenJDK)
+- Java 25 (JDK - Eclipse Temurin u OpenJDK)
 - Maven 3.9+
-- MariaDB 10.5+ (o MySQL 8.0+)
+- MariaDB 10.6+ (o MySQL 8.0+)
 - Binario standalone de Tailwind CSS (para construir CSS - desde [GitHub releases](https://github.com/tailwindlabs/tailwindcss/releases))
 
 ## Configuración de la base de datos

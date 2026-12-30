@@ -27,6 +27,8 @@ import java.util.Currency;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -52,6 +54,11 @@ public class InvoiceService {
     private final TemplateService templateService;
     private final InvoiceTemplateService invoiceTemplateService;
     private final InvoiceStatusHistoryRepository historyRepository;
+    private final PdfService pdfService;
+
+    public record InvoicePdf(Invoices invoice, byte[] content) {
+
+    }
 
     @Transactional
     public Invoices generateInvoice(GenerateInvoiceRequest request) {
@@ -66,6 +73,16 @@ public class InvoiceService {
     @Transactional
     public Invoices generateInvoice(GenerateInvoiceRequest request, boolean markUnpaid) {
         return generateInternal(request, markUnpaid, null);
+    }
+
+    /**
+     * Generates an invoice and its PDF in one transaction, so that a failed PDF
+     * leaves no invoice behind and uses no invoice number.
+     */
+    @Transactional
+    public InvoicePdf generateInvoicePdf(GenerateInvoiceRequest request) {
+        Invoices invoice = generateInternal(request, false, null);
+        return new InvoicePdf(invoice, pdfService.renderPdf(invoice.getInvoiceHtml()));
     }
 
     private Invoices generateInternal(GenerateInvoiceRequest request, boolean markUnpaid, Long requestId) {
@@ -293,8 +310,8 @@ public class InvoiceService {
 
     private void applyTotalsAndLines(Invoices invoice, BigDecimal defaultTaxRate) {
         BigDecimal subtotal = ZERO;
-        BigDecimal taxTotal = ZERO;
-        BigDecimal total = ZERO;
+        // sorted map, because it treats 0.2 and 0.20 as the same rate
+        Map<BigDecimal, BigDecimal> subtotalByRate = new TreeMap<>();
 
         Collection<InvoiceItems> items = invoice.getInvoiceItemsCollection();
         if (items == null) {
@@ -324,13 +341,18 @@ public class InvoiceService {
             }
 
             subtotal = subtotal.add(discountedSubtotal);
-            taxTotal = taxTotal.add(lineTax);
-            total = total.add(lineTotal);
+            subtotalByRate.merge(taxRate, discountedSubtotal, BigDecimal::add);
+        }
+
+        // VAT is rounded once per rate, so the rounded line amounts may not add up to it
+        BigDecimal taxTotal = ZERO;
+        for (Map.Entry<BigDecimal, BigDecimal> entry : subtotalByRate.entrySet()) {
+            taxTotal = taxTotal.add(scaleMoney(entry.getValue().multiply(entry.getKey())));
         }
 
         invoice.setSubtotal(scaleMoney(subtotal));
         invoice.setTaxTotal(scaleMoney(taxTotal));
-        invoice.setTotal(scaleMoney(total));
+        invoice.setTotal(scaleMoney(subtotal.add(taxTotal)));
     }
 
     private String resolveInitialStatus(GenerateInvoiceRequest request, boolean markUnpaid) {

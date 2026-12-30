@@ -237,8 +237,8 @@ docker logs -f nullinvoice  # Follow logs
 
 ## Stack
 
-- Java 21, Spring Boot 3.5.3
-- MariaDB 10.5+ (MySQL 8.0+ compatible)
+- Java 25, Spring Boot 4.0.9
+- MariaDB 10.6+ (MySQL 8.0+ compatible)
 - OpenHTMLToPDF for PDF generation
 - BCrypt password hashing
 

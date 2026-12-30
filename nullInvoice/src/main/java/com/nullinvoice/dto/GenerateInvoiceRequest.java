@@ -22,17 +22,19 @@ public class GenerateInvoiceRequest {
             allowableValues = {"number", "pdf"}, example = "number")
     private String responseType;
 
+    @JsonAlias("issue_date")
     @JsonFormat(pattern = "yyyy-MM-dd")
     @Schema(description = "Invoice issue date (optional, defaults to today)", example = "2026-01-16")
     private LocalDate issueDate;
 
+    @JsonAlias("due_date")
     @JsonFormat(pattern = "yyyy-MM-dd")
     @Schema(description = "Invoice due date (optional)", example = "2026-01-30")
     private LocalDate dueDate;
 
     @NotNull(message = "supplierId is required")
     @JsonAlias("supplier_id")
-    @Schema(description = "Supplier party ID", required = true, example = "1")
+    @Schema(description = "Supplier party ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long supplierId;
 
     @JsonAlias("template_id")

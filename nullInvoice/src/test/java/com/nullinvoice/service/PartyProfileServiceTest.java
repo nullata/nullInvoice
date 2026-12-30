@@ -173,7 +173,7 @@ class PartyProfileServiceTest {
     void setSupplierDefaultTemplate_withStringNull_clearsTemplate() {
         // null string should clear the supplier's default template
         Parties supplier = createSupplier("Supplier");
-        when(repository.findByIdAndRoleAndDeletedFalse(1L, PartyProfileService.ROLE_SUPPLIER))
+        when(repository.findByIdAndRoleForUpdate(1L, PartyProfileService.ROLE_SUPPLIER))
                 .thenReturn(Optional.of(supplier));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -186,7 +186,7 @@ class PartyProfileServiceTest {
     void setSupplierDefaultTemplate_withEmptyString_clearsTemplate() {
         // empty string should clear the supplier's default template
         Parties supplier = createSupplier("Supplier");
-        when(repository.findByIdAndRoleAndDeletedFalse(1L, PartyProfileService.ROLE_SUPPLIER))
+        when(repository.findByIdAndRoleForUpdate(1L, PartyProfileService.ROLE_SUPPLIER))
                 .thenReturn(Optional.of(supplier));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -199,7 +199,7 @@ class PartyProfileServiceTest {
     void setSupplierDefaultTemplate_withBlankString_clearsTemplate() {
         // whitespace-only string should clear the supplier's default template
         Parties supplier = createSupplier("Supplier");
-        when(repository.findByIdAndRoleAndDeletedFalse(1L, PartyProfileService.ROLE_SUPPLIER))
+        when(repository.findByIdAndRoleForUpdate(1L, PartyProfileService.ROLE_SUPPLIER))
                 .thenReturn(Optional.of(supplier));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 

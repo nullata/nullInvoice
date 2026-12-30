@@ -133,13 +133,12 @@ public class PartyProfileService {
 
     @Transactional
     public Parties saveSupplierProfile(Long id, PartyDto supplier) {
+        // Lock like invoice generation does: saving writes the whole row, so an unlocked
+        // read could put last_invoice_number back and block the supplier's next invoices.
+        Parties profile = id != null
+                ? repository.findByIdAndRoleForUpdate(id, ROLE_SUPPLIER).orElseGet(Parties::new)
+                : new Parties();
         validateSupplierUniqueness(supplier, id);
-        Parties profile;
-        if (id != null) {
-            profile = repository.findByIdAndRoleAndDeletedFalse(id, ROLE_SUPPLIER).orElseGet(Parties::new);
-        } else {
-            profile = new Parties();
-        }
         applyParty(profile, supplier, ROLE_SUPPLIER);
         applyLocalization(profile, supplier);
         return repository.save(profile);
@@ -147,7 +146,7 @@ public class PartyProfileService {
 
     @Transactional
     public void deleteSupplier(Long id) {
-        repository.findByIdAndRoleAndDeletedFalse(id, ROLE_SUPPLIER).ifPresent(supplier -> {
+        repository.findByIdAndRoleForUpdate(id, ROLE_SUPPLIER).ifPresent(supplier -> {
             supplier.setDeleted(true);
             supplier.setUpdatedAt(new Date());
             repository.save(supplier);
@@ -342,8 +341,7 @@ public class PartyProfileService {
 
     @Transactional
     public void setSupplierDefaultTemplate(Long supplierId, Long templateId) {
-        Parties supplier = repository.findByIdAndRoleAndDeletedFalse(supplierId, ROLE_SUPPLIER)
-                .orElseThrow(() -> new IllegalArgumentException("supplier not found"));
+        Parties supplier = lockSupplierForUpdate(supplierId);
         if (templateId == null) {
             supplier.setDefaultTemplateId(null);
         } else {

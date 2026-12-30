@@ -4,6 +4,7 @@
 package com.nullinvoice.service;
 
 import com.nullinvoice.dto.PartyDto;
+import com.nullinvoice.dto.TemplateForm;
 import com.nullinvoice.dto.TemplateIndicator;
 import com.nullinvoice.entity.InvoiceTemplates;
 import com.nullinvoice.entity.Parties;
@@ -11,6 +12,7 @@ import com.nullinvoice.repository.InvoiceTemplateRepository;
 import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -241,6 +243,69 @@ class InvoiceTemplateServiceTest {
         InvoiceTemplates result = service.resolveTemplate(null, null, new Parties());
 
         assertThat(result.getName()).isEqualTo("Global");
+    }
+
+    // === saveTemplate line endings ===
+
+    @Test
+    void saveTemplate_windowsLineEndings_storedAsPlainNewlines() {
+        // a browser submits textarea contents with CRLF; storing that verbatim
+        // makes every save rewrite the template body
+        InvoiceTemplates existing = createTemplate(1L, "Seed template");
+        existing.setHtml("<html>\n<body>\n<p>hi</p>\n</body>\n</html>");
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any(InvoiceTemplates.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TemplateForm form = new TemplateForm();
+        form.setId(1L);
+        form.setName("Seed template");
+        form.setHtml("<html>\r\n<body>\r\n<p>hi</p>\r\n</body>\r\n</html>");
+        form.setDefaultTemplate(false);
+
+        InvoiceTemplates saved = service.saveTemplate(form);
+
+        assertThat(saved.getHtml()).doesNotContain("\r");
+        // the service also prepends the XML declaration when the body lacks one
+        assertThat(saved.getHtml()).endsWith("<html>\n<body>\n<p>hi</p>\n</body>\n</html>");
+    }
+
+    @Test
+    void saveTemplate_loneCarriageReturns_storedAsPlainNewlines() {
+        InvoiceTemplates existing = createTemplate(1L, "Seed template");
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any(InvoiceTemplates.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TemplateForm form = new TemplateForm();
+        form.setId(1L);
+        form.setName("Seed template");
+        form.setHtml("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r<html>\r</html>");
+        form.setDefaultTemplate(false);
+
+        InvoiceTemplates saved = service.saveTemplate(form);
+
+        assertThat(saved.getHtml()).doesNotContain("\r");
+    }
+
+    @Test
+    void saveTemplate_isIdempotent_savingTwiceLeavesHtmlUnchanged() {
+        // saving the same body twice must not grow it
+        String browserHtml = "<html>\r\n<body>\r\n<p>hi</p>\r\n</body>\r\n</html>";
+        InvoiceTemplates existing = createTemplate(1L, "Seed template");
+        existing.setHtml("<html>\n<body>\n<p>hi</p>\n</body>\n</html>");
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(repository.save(any(InvoiceTemplates.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TemplateForm form = new TemplateForm();
+        form.setId(1L);
+        form.setName("Seed template");
+        form.setDefaultTemplate(false);
+
+        form.setHtml(browserHtml);
+        String first = service.saveTemplate(form).getHtml();
+        form.setHtml(first);
+        String second = service.saveTemplate(form).getHtml();
+
+        assertThat(second).isEqualTo(first);
     }
 
     private Parties supplierWithDefault(Long templateId) {
