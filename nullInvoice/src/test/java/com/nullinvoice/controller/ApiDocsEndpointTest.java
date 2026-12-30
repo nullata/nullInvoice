@@ -4,6 +4,7 @@
 package com.nullinvoice.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasKey;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -40,6 +41,16 @@ class ApiDocsEndpointTest {
                 .andExpect(jsonPath("$.paths", hasKey("/api/v1/invoices/generate")))
                 .andExpect(jsonPath("$.paths", hasKey("/api/v1/invoices")))
                 .andExpect(jsonPath("$.paths", hasKey("/api/v1/health")));
+    }
+
+    @Test
+    void openApiDocument_marksTheRequiredInvoiceFields() throws Exception {
+        mockMvc.perform(get("/openapi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.GenerateInvoiceRequest.required",
+                        containsInAnyOrder("supplierId", "client", "items")))
+                .andExpect(jsonPath("$.components.schemas.GenerateInvoiceItemDto.required",
+                        containsInAnyOrder("description", "quantity", "unitPrice")));
     }
 
     @Test

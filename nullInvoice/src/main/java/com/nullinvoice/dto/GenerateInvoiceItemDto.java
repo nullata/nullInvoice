@@ -15,18 +15,18 @@ import lombok.Data;
 public class GenerateInvoiceItemDto {
 
     @NotBlank
-    @Schema(description = "Line item description", required = true, example = "Consulting services")
+    @Schema(description = "Line item description", requiredMode = Schema.RequiredMode.REQUIRED, example = "Consulting services")
     private String description;
 
     @NotNull
     @DecimalMin("0.0001")
-    @Schema(description = "Quantity", required = true, example = "10")
+    @Schema(description = "Quantity", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
     private BigDecimal quantity;
 
     @NotNull
     @JsonAlias("unit_price")
     @DecimalMin("0.00")
-    @Schema(description = "Unit price", required = true, example = "150.00")
+    @Schema(description = "Unit price", requiredMode = Schema.RequiredMode.REQUIRED, example = "150.00")
     private BigDecimal unitPrice;
 
     @DecimalMin("0.00")

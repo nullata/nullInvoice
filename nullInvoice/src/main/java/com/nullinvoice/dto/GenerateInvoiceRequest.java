@@ -34,7 +34,7 @@ public class GenerateInvoiceRequest {
 
     @NotNull(message = "supplierId is required")
     @JsonAlias("supplier_id")
-    @Schema(description = "Supplier party ID", required = true, example = "1")
+    @Schema(description = "Supplier party ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long supplierId;
 
     @JsonAlias("template_id")
